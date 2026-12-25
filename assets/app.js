@@ -141,7 +141,14 @@ function updateSound(){
  const button=$('#sound');button.innerHTML=svg(sound?'sound':'mute')+'<span>'+label+'</span>';
  button.setAttribute('aria-label',label);button.setAttribute('aria-pressed',sound);button.title=label;
 }
-$('#sound').onclick=()=>{sound=!sound;if(master)master.gain.value=sound?1:0;updateSound();if(sound)effect('tap');save()};
+$('#sound').onclick=()=>{
+ sound=!sound;
+ if(master)master.gain.value=sound?1:0;
+ updateSound();
+ if(sound)effect('tap');
+ else setMediaPlayback(false);
+ save();
+};
 $('#statsIcon').innerHTML=svg('stats',21);
 $('#reset').innerHTML=svg('reset',17)+'重置';
 function fullState(){
@@ -298,8 +305,19 @@ function endInhale(){
  inhale.source.stop(now+.04);
  inhale=null;
 }
+const appleMobile=/iPhone|iPad|iPod/.test(navigator.userAgent)||
+ (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function setMediaPlayback(enabled){
+ if(!appleMobile)return;
+ try{
+  const session=navigator.audioSession;
+  const mode=enabled?'playback':'auto';
+  if(session&&session.type!==mode)session.type=mode;
+ }catch{}
+}
 function effect(type){
  if(!sound)return;
+ setMediaPlayback(true);
  try{
   if(!ctx){
    ctx=new (window.AudioContext||window.webkitAudioContext)();
@@ -307,7 +325,7 @@ function effect(type){
    noise=ctx.createBuffer(1,ctx.sampleRate*.6,ctx.sampleRate);
    const data=noise.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
   }
-  if(ctx.state==='suspended')ctx.resume();
+  if(ctx.state==='suspended'||ctx.state==='interrupted')ctx.resume().catch(()=>{});
   function play(delay,hz,end,duration,volume,hiss=false){
    const start=ctx.currentTime+delay,env=ctx.createGain();
    const src=hiss?ctx.createBufferSource():ctx.createOscillator();
@@ -559,7 +577,11 @@ function bindHold(el,i){
  el.onclick=e=>{if(e.detail===0)action(i)};
 }
 window.addEventListener('blur',stopAll);
-document.addEventListener('visibilitychange',()=>{stopAll();endInhale()});
+document.addEventListener('visibilitychange',()=>{
+ stopAll();endInhale();
+ if(document.hidden)setMediaPlayback(false);
+});
+window.addEventListener('pagehide',()=>setMediaPlayback(false));
 window.addEventListener('resize',stopAll);
 let last=-1000;
 function animate(now){
