@@ -42,20 +42,26 @@ const Art = (() => {
     rect(49,129,8,1,color+'aa');rect(90,129,4,1,color+'cc');
   }
   // Every package has a dark edge, printed face, highlight, foil and short name.
-  const wrappers=[
-    null,[
-      ['#0a3c28','#188545','#77db60','#fff1b2','麦浪'],
-      ['#737791','#e5d9bc','#ffffed','#a62323','小酱'],
-      ['#32152e','#601e40','#ae4055','#ffdb9d','晚霞'],
-      ['#713015','#bd5b11','#ffad32','#ffedb5','岩桶'],
-      ['#291923','#553036','#9c5c37','#ffc362','黑麦']
-    ],[
+  // Keep saved IDs stable. 2 and 3 are retired, 5–9 are cocktails.
+  const lager=['#aa400c','#da6109','#f78b06','#ffb110','#ffd52d','#fff28f'];
+  const pale=['#bc6211','#df8514','#ffa51b','#ffc436','#ffe161','#fff6a5'];
+  const amber=['#92320a','#b44b0b','#dc6a08','#f58f11','#ffbd3a','#ffe082'];
+  const drinks={
+    1:{name:'酱香白酒',cap:100,note:'小酒盅',hues:['#6579b3','#95abdc','#a8ccf7','#cde7fc','#dff5ff','#ffffff'],bottle:['#737791','#e5d9bc','#ffffed','#a62323','小酱']},
+    10:{name:'青岛经典',cap:500,hues:lager,bottle:['#063522','#137340','#65ca66','#fff2cb','青岛','#b6231e']},
+    11:{name:'雪花勇闯天涯',cap:500,hues:pale,bottle:['#104437','#278a55','#75df95','#2077c6','雪花','#ffffff']},
+    12:{name:'哈尔滨冰纯',cap:500,hues:pale,bottle:['#246578','#94d5e5','#ebffff','#f0faff','哈啤','#155399']},
+    13:{name:'燕京 U8',cap:500,hues:lager,bottle:['#53271b','#8c4716','#d58332','#fff2c6','U8','#b21821']},
+    14:{name:'红乌苏',cap:500,hues:amber,bottle:['#412510','#713916','#b8732c','#b72025','乌苏','#ffedaa']},
+    15:{name:'百威',cap:330,hues:lager,bottle:['#492011','#733413','#be6822','#fdf7ed','百威','#c31c34']},
+    17:{name:'1664 白啤',cap:330,hues:['#b07121','#d69529','#eaae40','#f9cc61','#ffe398','#fff9ce'],bottle:['#0c265c','#1449ac','#4ca3ed','#ffffff','1664','#0c397d']}
+  };
+  const nutWrappers=[
       ['#084533','#0e8152','#75d55e','#ffe386','老青果'],
       ['#064768','#089eb7','#78f4ee','#efffff','冰薄荷'],
       ['#261922','#593039','#bb6041','#ffbf64','老烟果'],
       ['#731c27','#c73533','#ff9261','#ffeaac','杞香果'],
       ['#27551b','#69a825','#caf667','#fcffcb','海南鲜']
-    ]
   ];
   function print(text,x,y,size,color){
     c.font='900 '+size+'px "PingFang SC","Microsoft YaHei",sans-serif';
@@ -175,11 +181,11 @@ const Art = (() => {
     c.restore();
   }
   function bottle(f,pop){
-    const [edge,base,hi,foil,name]=wrappers[1][f];
-    const white=f===1,square=f===3,wide=square||white;
-    const top=wide?32:19,neck=wide?10:7,w=wide?27:f===2?17:20;
+    const [edge,base,hi,foil,name,accent=edge]=drinks[f].bottle;
+    const white=f===1;
+    const top=white?32:19,neck=white?10:7,w=white?27:20;
     for(let y=top;y<=116;y++){
-      const r=round(neck+(w-neck)*max(0,min(1,(y-(wide?48:44))/(square?5:14))))-max(0,y-111);
+      const r=round(neck+(w-neck)*max(0,min(1,(y-(white?48:44))/14)))-max(0,y-111);
       rect(70-r,y,r*2+5,1,ink);
       if(y>=114)continue;
       rect(72-r,y,r*2+1,1,edge);
@@ -190,7 +196,7 @@ const Art = (() => {
     rect(71-neck,top+2,neck*2+3,4,edge);
     rect(71-neck,top+2,neck*2+3,1,hi);
     rect(71-neck,top+10,neck*2+3,9,foil);
-    rect(71-neck,top+12,neck*2+3,4,white?'#e24526':'#be5225');
+    rect(71-neck,top+12,neck*2+3,4,white?'#e24526':accent);
     if(pop<1){
       c.save();c.translate(round(72+pop*28),round(top-3-pop*21));c.rotate(pop*2);
       rect(-neck-4,-4,neck*2+9,9,ink);rect(-neck-2,-3,neck*2+5,6,'#f59c2d');
@@ -198,20 +204,31 @@ const Art = (() => {
       for(let j=-neck;j<=neck;j+=3)rect(j,0,1,3,'#aa5226');
       c.restore();
     }
-    const label=white?'#b62e22':foil,letter=white?'#fff2b3':edge;
+    const label=white?'#b62e22':foil,letter=white?'#fff2b3':accent;
     rect(72-w,67,w*2+1,33,edge);rect(73-w,68,w*2-1,31,label);
     for(const y of [70,95])rect(74-w,y,w*2-3,2,white?'#ffc64d':'#d89b35');
     oval(72,70,10,10,letter);oval(72,70,8,8,label);
-    if(f===0||f===4){
+    if(f===16){
+      for(let k=0;k<5;k++){
+        const a=2*PI*k/5-PI/2;
+        line(72,70,72+6*cos(a),70+6*sin(a),'#ef2429',2);
+      }
+      oval(72,70,3,3,'#ef2429');
+    }else if(f===11||f===12){
+      for(let k=0;k<3;k++)line(72-6*cos(k*PI/3),70-6*sin(k*PI/3),72+6*cos(k*PI/3),70+6*sin(k*PI/3),letter,2);
+    }else if(f===10){
+      rect(66,73,13,2,letter);rect(69,68,7,5,letter);
+      for(let k=0;k<4;k++)rect(71-k,64+k,k*2+3,1,letter);
+    }else if(f===0||f===4||f===14){
       rect(72,64,1,12,letter);
       for(let y=65;y<=72;y+=3){line(68,y,71,y+3,letter,2);line(75,y,72,y+3,letter,2)}
     }else spark(72,70,letter,4);
-    print(name,72,87,13,letter);
+    print(name,72,87,name.length>2?12:13,letter);
     rect(75-w,109,w*2-5,2,hi);
   }
   function bag(f,tear){
     if(f===gumFlavor)return gumPack(tear);
-    const [edge,base,hi,gold,name]=wrappers[2][f];
+    const [edge,base,hi,gold,name]=nutWrappers[f];
     for(let y=37;y<114;y++){
       const r=34-round(3*cos((y-37)*.081));
       rect(70-r,y,5+2*r,1,ink);rect(72-r,y,1+2*r,1,edge);
@@ -241,7 +258,6 @@ const Art = (() => {
     line(42,101,50,93,hi);line(93,74,104,69,hi);
     line(42,74,49,77,gold);line(93,96,101,101,gold);
   }
-  // Drink IDs 0–4 belong to the original bottles and are used in saved games.
   const cocktails=[
     {name:'威士忌酸',cap:120,note:'柠檬 · 绵密泡沫',rim:54,bottom:112,width:34,colors:['#cc6516','#f39821','#ffbc37','#ffd868','#ffeb97']},
     {name:'莫吉托',cap:250,note:'薄荷 · 青柠',rim:34,bottom:112,width:23,colors:['#399a45','#83c84d','#b7e273','#d4ee99','#e9ffbf']},
@@ -249,6 +265,7 @@ const Art = (() => {
     {name:'龙舌兰日出',cap:240,note:'石榴红 · 橙黄',rim:35,bottom:112,width:25,colors:['#c51542','#ed2c3b','#ff6731','#ffa525','#ffd355']},
     {name:'蓝色夏威夷',cap:220,note:'菠萝 · 椰香',rim:30,bottom:96,width:29,colors:['#0559b6','#0483ed','#18b3fb','#4fdefa','#9ffdf8']}
   ];
+  cocktails.forEach((d,i)=>{drinks[5+i]={...d,cocktail:true}});
   function citrus(x,y,r,lime){
     oval(x,y,r+2,r+2,ink);oval(x,y,r+1,r+1,lime?'#619e19':'#ff8a0c');
     oval(x,y,r-1,r-1,'#fffedb');oval(x,y,r-3,r-3,lime?'#bdea48':'#ffc234');
@@ -472,21 +489,21 @@ const Art = (() => {
   const packages=[box,bottle,bag];
   function thumbnail(canvas,id,f){
     c=canvas.getContext('2d');c.save();c.translate(-26,-9);
-    if(id===1&&f>=5)cocktail({flavor:f,cap:1,left:1},0,0);
+    if(id===1&&drinks[f].cocktail)cocktail({flavor:f,cap:1,left:1},0,0);
     else packages[id](f,0);
     c.restore();
   }
   function phase(u,start,end){return min(1,max(0,(u-start)/(end-start)))}
   function opening(i,s,t,u){
     const f=s.flavor;
-    if(i===1&&f>=5)return mixDrink(s,t,u);
+    if(i===1&&drinks[f].cocktail)return mixDrink(s,t,u);
     if(u===0){packages[i](f,0);return}
     if(i===1){
       const move=phase(u,.12,.43),pour=phase(u,.41,.91),exit=phase(u,.87,1);
       c.save();
       c.translate(72+round(move*7),round(19+move*15-exit*65));
       c.rotate(-2.05*move);c.scale(1-.52*move,1-.52*move);
-      c.translate(-72,-(f===1||f===3?32:19));
+      c.translate(-72,-(f===1?32:19));
       bottle(f,phase(u,0,.18));c.restore();
       if(move>0){
         c.save();c.translate(72,112);
@@ -495,8 +512,8 @@ const Art = (() => {
         beer({...s,left:s.cap*pour},t,0);c.restore();
       }
       if(pour>0&&pour<1){
-        const color=['#ffc028','#deefff','#df3458','#f3861c','#9a4e26'][f];
-        const y=f===2?89-17*pour:f===3?108-18*pour:108-39*pour;
+        const color=drinks[f].hues[3];
+        const y=108-39*pour;
         for(let j=34;j<y;j++){
           const x=79-round(9*(1-Math.exp(-(j-34)/9)))+sin(t*22+j*.21);
           rect(x,j,4,1,color);dot(x,j,'#ffffef');
@@ -515,12 +532,18 @@ const Art = (() => {
     }
     if(i===0&&slide>0){
       c.save();c.translate(0,round(40*(1-slide)));
-      cigarette(s,t,0,u>.76);c.restore();
+      cigarette(s,t,0,!s.strikes&&u>.76);c.restore();
       if(u>.55){
-        const x=round(88+(1-phase(u,.55,.7)+phase(u,.89,1))*65);
+        const exit=s.strikes?0:phase(u,.89,1);
+        const x=round(88+(1-phase(u,.55,.7)+exit)*65);
         rect(x-9,42,20,32,ink);rect(x-7,44,16,28,'#e7432a');rect(x-6,46,3,23,'#ff9863');
         rect(x-9,39,20,10,ink);rect(x-7,41,16,6,'#a1a3be');rect(x-5,41,4,6,'#fafbff');
-        if(u>.69&&u<.93){
+        if(s.strikes&&u>.69&&u<.84){
+          const spread=phase(u,.69,.84);
+          for(let j=0;j<9;j++){
+            dot(x-5+sin(j*17)*spread*14,39-spread*(6+j*2),j%2?'#fff4b8':'#ff9935');
+          }
+        }else if(!s.strikes&&u>.69&&u<.93){
           const h=round(7+sin(u*45)*2);
           oval(x-5,33,5,h,'#ff7519');oval(x-5,35,3,5,'#ffdc46');oval(x-5,37,2,2,'#ffffff');
           for(let j=0;j<8;j++)dot(x-6+sin(j*17)*12,32-(u-.69)*j*11,'#ffae2f');
@@ -677,19 +700,12 @@ const Art = (() => {
     c.globalAlpha=1;
   }
   function beer(s,t,slope){
-    if(s.flavor>=5)return cocktail(s,t,slope);
-    const stout=s.flavor===4,beer=s.flavor===0||stout,wine=s.flavor===2,rocks=s.flavor===3;
-    const rim=beer?46:wine?32:rocks?62:50, bottom=wine?84:111;
-    const left=beer?41:rocks?39:wine?48:49,right=beer?92:144-left;
-    if(wine){
-      rect(67,78,11,33,ink);rect(69,81,7,30,'#8094ba');rect(70,83,3,28,'#f5fdff');
-      oval(72,111,22,5,ink);oval(72,111,20,3,'#9eacc8');oval(72,110,16,1,'#effbff');
-    }
-    const hues=stout?['#23141c','#311b20','#4c2625','#65382b','#a45834','#f3c074']:
-      rocks?['#843012','#ad4812','#e17211','#ff9a16','#ffbe44','#ffdf85']:beer?['#aa400c','#da6109','#f78b06','#ffb110','#ffd52d','#fff28f']:wine?
-      ['#540e32','#7a1438','#b52349','#d63553','#ff6577','#ffb4ae']:['#6579b3','#95abdc','#a8ccf7','#cde7fc','#dff5ff','#ffffff'];
-    const fill=round((bottom-rim-5)*(wine?.53:rocks?.62:beer?1:.91)*s.left/s.cap),level=bottom-5-fill;
-    const radius=wine?14:(right-left)/2-4;
+    const drink=drinks[s.flavor];
+    if(drink.cocktail)return cocktail(s,t,slope);
+    const beer=s.flavor!==1,hues=drink.hues;
+    const rim=beer?46:50,bottom=111,left=beer?41:49,right=beer?92:95;
+    const fill=round((beer?60:51)*s.left/s.cap),level=bottom-5-fill;
+    const radius=(right-left)/2-4;
     const surface=liquidSurface(level,(left+right)/2,radius,fill,slope);
     if(beer){
       for(const [pad,col] of [[0,ink],[2,'#8793b9'],[4,'#f4fdff'],[6,'#bfdae8'],[9,'#7182a4'],[11,ink],[13,'#28242b']]){
@@ -699,7 +715,7 @@ const Art = (() => {
       rect(107,64,3,14,'#ffffff');rect(103,94,4,2,'#faffff');
     }
     for(let y=rim-4;y<=bottom+2;y++){
-      const inset=beer||rocks?0:wine?round(-5*sin((y-rim)*.07)+max(0,y-68)**2*.065):round(10*(y-rim)/61);
+      const inset=beer?0:round(10*(y-rim)/61);
       const a=left+inset,b=right-inset;
       const cut=y>bottom-2?y-bottom+2:y===rim-4?2:0;
       for(let x=a-2+cut;x<=b+2-cut;x++){
@@ -897,7 +913,7 @@ const Art = (() => {
     beer({...s,left:remaining},t,slope);
     c=target;
     c.save();
-    c.translate(72-4*lift,72-(s.flavor>=5?3:9)*lift);
+    c.translate(72-4*lift,72-(drinks[s.flavor].cocktail?3:9)*lift);
     c.rotate(-Math.atan(slope));
     c.drawImage(sipLayer,-72,-72);
     c.restore();
@@ -909,7 +925,7 @@ const Art = (() => {
     ground(id,t,id===0&&s.flavor===cigarFlavor?cigarGold:id===2&&s.flavor===gumFlavor?gumGold:accents[id]);
     c.save();
     if(id!==0)c.translate(0,round(sin(t*1.8+id)*1.2));
-    if(s.sealed||progress<1)opening(id,s,t,s.sealed?0:progress);
+    if(s.sealed||progress<1||s.strikes)opening(id,s,t,s.sealed?0:progress);
     else drawers[id](s,t,p);
     c.restore();
     for(const a of particles){
@@ -933,5 +949,5 @@ const Art = (() => {
       leaves.forEach((row,y)=>[...row].forEach((a,x)=>{if(a!=='.')dot(x,y,a==='w'?'#1b7855':x+y>12?'#37bb82':col)}));
     }
   }
-  return {draw,icon,thumbnail,cigarettes,cocktails,gumFlavor,gumPreview,cigarFlavor,cigarTip};
+  return {draw,icon,thumbnail,cigarettes,drinks,gumFlavor,gumPreview,cigarFlavor,cigarTip};
 })();

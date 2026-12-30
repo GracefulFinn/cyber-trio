@@ -19,8 +19,9 @@ function svg(key,size=20){
 const openingLabels=['开盒点火','开瓶倒酒','撕袋取果'];
 const durations=[1280,1370,920];
 let bagWinChance=.1;
-const capacities=[500,100,150,60,400,...Art.cocktails.map(d=>d.cap)];
-const mixed=s=>Art.cocktails[s.flavor-5];
+const beers=[10,11,12,13,14,15,17];
+const drinkOrder=[...beers,5,6,7,8,9,1];
+const mixed=s=>Art.drinks[s.flavor].cocktail;
 const isGum=s=>s.flavor===Art.gumFlavor;
 const isCigar=s=>s.flavor===Art.cigarFlavor;
 // Chew strength can reach zero. Only spitting out the piece sets empty.
@@ -32,13 +33,13 @@ for(let index=packOrder.length-1;index>0;index--){
 }
 const config=[
  {name:'香烟',meter:'剩余烟量',primary:'吸一口',secondary:'弹烟灰',icon:'smoke',unit:'口',label:'吸烟'},
- {name:'酒水',meter:'杯中余量',primary:'喝一口',secondary:'满上',icon:'drink',unit:'ml',label:'喝酒',choices:[['冰镇啤酒','扎啤杯'],['酱香白酒','小酒盅'],['干红葡萄酒','高脚杯'],['威士忌','岩石杯'],['黑啤酒','扎啤杯'],...Art.cocktails.map(d=>[d.name,d.note])]},
+ {name:'酒水',meter:'杯中余量',primary:'喝一口',secondary:'满上',icon:'drink',unit:'ml',label:'喝酒'},
  {name:'槟榔',meter:'剩余嚼劲',primary:'嚼一下',secondary:'吐掉',icon:'bite',unit:'次',label:'咀嚼',choices:[['原味青果','经典卤香'],['薄荷青果','冰凉薄荷'],['老烟果','深色烟熏'],['枸杞夹心','整颗红枸杞'],['海南鲜果','青皮白肉'],['槟氣']]}
 ];
 const key='cyber-trio-v1';
 function fresh(){return [
   {sealed:true,flavor:packOrder[0],left:100,ash:0,count:0},
-  {sealed:true,flavor:0,left:500,cap:500,berry:false,ice:false,count:0},
+  {sealed:true,flavor:drinkOrder[0],left:500,cap:500,berry:false,ice:false,count:0},
   {sealed:true,flavor:0,left:100,empty:false,count:0,tickets:0}
 ]}
 let items=fresh(),sound=true,active=0,saveFailed=false;
@@ -48,6 +49,7 @@ try{
    items=items.map((base,i)=>{
      const prev=saved.items[i];
      if(i===0&&!isCigar(prev)&&!packOrder.includes(prev.flavor))return {...base,count:prev.count??0};
+     if(i===1&&!drinkOrder.includes(prev.flavor))return {...base,count:prev.count??0,ice:!!prev.ice,berry:!!prev.berry};
      return {...base,sealed:prev.count===0&&!prev.empty,...prev};
    });
    sound=!!saved.sound;
@@ -114,7 +116,8 @@ function update(i){
  const gum=i===2&&isGum(s),cocktail=i===1&&mixed(s),cigar=i===0&&isCigar(s);
  panel.el.classList.toggle('gum-mode',gum);
  panel.el.classList.toggle('cigar-mode',cigar);
- panel.pick.textContent=cigar?'雪茄':i===0?Art.cigarettes[s.flavor].title:item.choices[s.flavor][0];
+ panel.pick.textContent=i===0?(cigar?'雪茄':Art.cigarettes[s.flavor].title):
+   i===1?Art.drinks[s.flavor].name:item.choices[s.flavor][0];
  panel.el.querySelector('.readout span').textContent=s.sealed?['未开盒','未开瓶','未开袋'][i]:item.meter;
  updateMeter(i,i===0?smokeFrame(performance.now()).left:s.left);
  panel.count.textContent=s.count.toLocaleString('zh-CN');
@@ -123,17 +126,19 @@ function update(i){
  const redeem=i===2&&s.empty&&s.tickets>0;
  const openLabel=gum?'拆一颗':openingLabels[i];
  const redeemLabel=gum?'兑一包':'兑一袋';
- const action=busy?opening:s.sealed?openLabel:canUse(i,s)?item.primary:redeem?redeemLabel:['换一支','再来一杯','换一颗'][i];
+ const retry=i===0&&s.strikes>0;
+ const action=busy?opening:retry?'再打一下':s.sealed?openLabel:canUse(i,s)?item.primary:redeem?redeemLabel:['换一支','再来一杯','换一颗'][i];
+ if(retry&&!busy)panel.el.querySelector('.readout span').textContent='打火机没气了';
  const primaryLabel=panel.primary.querySelector('span');
  if(primaryLabel.textContent!==action)primaryLabel.textContent=action;
  panel.secondary.textContent=['弹烟灰',s.left?'满上':'碰杯',s.empty?'换口味':'吐掉'][i];
  panel.scene.classList.toggle('empty',!!s.empty);
  if(!s.left&&i===0&&!s.ash)panel.secondary.textContent='换口味';
- if(s.sealed)panel.secondary.textContent='换一款';
+ if(s.sealed||retry)panel.secondary.textContent='换一款';
  panel.el.classList.toggle('opening',busy);
  for(const el of [panel.primary,panel.scene,panel.secondary])el.setAttribute('aria-disabled',String(busy));
  panel.scene.setAttribute('aria-label',action+'，'+(s.sealed?panel.pick.textContent:item.meter+panel.meter.textContent));
- panel.scene.title=canUse(i,s)&&!busy&&!s.sealed?'点击或长按'+item.primary:action;
+ panel.scene.title=canUse(i,s)&&!busy&&!s.sealed&&!retry?'点击或长按'+item.primary:action;
  panel.primary.title=panel.scene.title;
 }
 function updateSound(){
@@ -166,17 +171,51 @@ $('#full').onclick=async()=>{
 document.addEventListener('fullscreenchange',fullState);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dialog.open){document.body.classList.remove('focus');fullState()}});
 const closeButton=$('.dialog-head button');closeButton.innerHTML=svg('close');closeButton.onclick=()=>dialog.close();
+const requiresAnswer=()=>['dizzy','cheers','ash'].includes(dialog.dataset.id);
+dialog.addEventListener('cancel',e=>{
+ if(requiresAnswer())e.preventDefault();
+});
 dialog.onclick=e=>{
+ if(requiresAnswer())return;
  if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}
 };
 function modal(title,content,id=''){
+ dialog.style.removeProperty('translate');
  stopAll();dialog.dataset.id=id;$('#dialogTitle').textContent=title;$('#content').innerHTML=content;
  dialog.showModal();
 }
-$('#finn').onclick=()=>{
- modal('Finn一天什么也不练，\n那么你练了吗？','<button class="confirm">练了，刚练完点击</button>','finn');
- $('.confirm').onclick=()=>dialog.close();
-};
+function showQuip(id,title,reply){
+ modal(title,'<button class="confirm"></button>',id);
+ const button=$('.confirm');
+ button.textContent=reply;
+ const dismiss=()=>dialog.close();
+ button.onclick=dismiss;
+ if(id!=='dizzy')return;
+ let dodged=false;
+ function dodge(){
+  dodged=true;
+  button.textContent='别走';
+  const shift=(axis,distance)=>{
+   const sign=Math.random()<.5?-1:1;
+   return `calc(${sign} * min(${distance}px, (100dv${axis} - 100%) * .4))`;
+  };
+  dialog.style.translate=shift('w',14+Math.random()*20)+' '+shift('h',52+Math.random()*12);
+ }
+ button.onpointerdown=e=>{
+  if(!e.isPrimary||e.button!==0)return;
+  if(dodged){button.onclick=dismiss;return}
+  e.preventDefault();
+  dodge();
+ };
+ // Touch capture can still deliver the first click after the button moves.
+ button.onclick=e=>{
+  if(e.detail===0){
+   if(dodged)dismiss();
+   else dodge();
+  }
+ };
+}
+$('#finn').onclick=()=>showQuip('finn','Finn一天什么也不练，\n那么你练了吗？','练了，刚练完点击');
 $('#odds').onclick=()=>{
  const percent=Math.round(bagWinChance*100);
  modal('修改中奖概率',`
@@ -214,12 +253,11 @@ function gumSurprise(){
  $('.confirm').focus();
 }
 function drinkPicker(){
- const group=(start,end)=>config[1].choices.slice(start,end).map(([name,note],index)=>{
-   const id=start+index;
-   return `<button class="choice" data-drink="${id}"><canvas aria-hidden="true" width="92" height="114"></canvas><span>${name}<small>${note}</small></span></button>`;
+ const options=drinkOrder.map(id=>{
+   const {name,note}=Art.drinks[id];
+   return `<button class="choice" data-drink="${id}"><canvas aria-hidden="true" width="92" height="114"></canvas><span>${name}${note?`<small>${note}</small>`:''}</span></button>`;
  }).join('');
- return `<div class="drinks"><section><h3>鸡尾酒</h3>${group(5)}</section>
-   <section><h3>经典酒水</h3>${group(0,5)}</section></div>
+ return `<div class="drinks">${options}</div>
    <p id="pourSize" aria-live="polite"></p><div class="addons"><button></button><button></button></div>`;
 }
 function showChoices(i){
@@ -241,8 +279,9 @@ function showChoices(i){
  const addons=[...dialog.querySelectorAll('.addons button')];
  function mark(){
   if(i===1){
-   $('#pourSize').textContent=config[i].choices[choice][0]+' · '+capacities[choice]+' ml';
-   $('.confirm').textContent=choice>=5&&choice!==s.flavor?'调一杯':'确定';
+   const drink=Art.drinks[choice];
+   $('#pourSize').textContent=drink.name+' · '+drink.cap+' ml';
+   $('.confirm').textContent=drink.cocktail&&choice!==s.flavor?'调一杯':'确定';
   }
   if(i===0)dialog.querySelector('.quip').textContent=Art.cigarettes[choice]?.quip||'';
   choices.forEach(({el,id})=>el.setAttribute('aria-pressed',choice===id));
@@ -273,7 +312,7 @@ function showChoices(i){
 function replaceItem(i,flavor){
  const s=items[i],p=panels[i];
  Object.assign(s,{flavor,sealed:true});
- if(i===1)s.cap=capacities[flavor];
+ if(i===1)s.cap=Art.drinks[flavor].cap;
  refill(i,true);p.openedAt=null;p.pulse=-1000;p.particles=[];
  clearTimeout(p.timer);p.feedback.classList.remove('show');p.feedback.textContent='';
  if(i===1&&mixed(s))openItem(i);
@@ -281,13 +320,21 @@ function replaceItem(i,flavor){
 }
 function openItem(i){
  const s=items[i],p=panels[i];
+ const retry=i===0&&s.strikes>0;
  s.sealed=false;p.openedAt=reduced.matches||(i===0&&isCigar(s))?null:performance.now();
+ if(retry){
+  s.strikes--;
+  // Resume at the flint strike, after the pack has slid away.
+  if(p.openedAt!==null)p.openedAt-=durations[0]*.69;
+ }else if(i===0&&!isCigar(s)&&Math.random()<.2){
+  s.strikes=Math.random()<.5?2:3;
+ }
  if(i===2){
   p.won=Math.random()<bagWinChance;
   if(p.won)s.tickets++;
   if(p.openedAt===null)revealPrize();
  }
- effect(i===1&&mixed(s)?'mix':['ignite','uncap','rip'][i]);
+ effect(retry?'relight':i===1&&mixed(s)?'mix':['ignite','uncap','rip'][i]);
  update(i);save();
 }
 function revealPrize(){
@@ -347,15 +394,19 @@ function effect(type){
     for(let k=0;k<8;k++)play(.73+k*.06,240+k*27,540+k*30,.1,.033);
   }else if(type==='bubble'){
     play(0,320,910,.12,.072);play(.09,700,330,.095,.05);
-  }else if(type==='ignite'){
+  }else if(type==='ignite'||type==='relight'){
     // Cardboard lid, paper sliding out, flint wheel and short flame.
-    play(0,610,130,.13,.17,true);play(.07,1300,3400,.18,.065,true);
-    play(.32,4200,1300,.37,.055,true);
-    play(.85,7800,1200,.06,.22,true);play(.89,1950,900,.042,.083);
-    play(.91,530,2400,.31,.14,true);
-    for(let n=0;n<6;n++)play(.97+Math.random()*.21,5100,1300,.028,.05,true);
+    const delay=type==='ignite'?.85:0;
+    if(delay){
+     play(0,610,130,.13,.17,true);play(.07,1300,3400,.18,.065,true);
+     play(.32,4200,1300,.37,.055,true);
+    }
+    play(delay,7800,1200,.06,.22,true);play(delay+.04,1950,900,.042,.083);
+    if(items[0].strikes)return;
+    play(delay+.06,530,2400,.31,.14,true);
+    for(let n=0;n<6;n++)play(delay+.12+Math.random()*.21,5100,1300,.028,.05,true);
   }else if(type==='uncap'){
-    const fizzy=[0,4].includes(items[1].flavor);
+    const fizzy=beers.includes(items[1].flavor);
     play(.04,1100,220,.085,.09,true);play(.11,610,135,.12,.12);
     if(fizzy){play(.13,6500,2300,.56,.13,true);play(.39,2600,2500,.18,.022)}
     play(.57,1050,420,.55,.11,true);play(.93,920,480,.32,.075,true);
@@ -425,7 +476,7 @@ function refill(i,silent=false){
  const s=items[i];
  if(i===1)panels[i].pulse=-1000;
  s.left=s.cap||100;
- if(i===0)s.ash=0;
+ if(i===0){s.ash=0;s.strikes=0}
  if(i===2)s.empty=false;
  if(silent)return;
  effect(i===1?'fill':'tap');feedback(i,['已换一支','已满上','已换一颗'][i]);
@@ -449,6 +500,8 @@ function floatCost(){
  setTimeout(()=>label.remove(),950);
 }
 const puffDuration=470;
+const burnPerPuff=5;
+const ashDropPuffs=15;
 function updateMeter(i,left){
  const panel=panels[i],value=Math.ceil(left)+(i===1?' ml':'%');
  if(i===0){
@@ -478,7 +531,7 @@ function action(i,now=performance.now()){
  const s=items[i];
  if(progress(i)<1)return false;
  if(i===0&&!s.sealed&&now<panels[0].pulse+puffDuration)return s.left>0;
- if(s.sealed){openItem(i);return false}
+ if(s.sealed||(i===0&&s.strikes)){openItem(i);return false}
  if(i===2&&s.empty&&s.tickets>0){
   s.tickets--;
   refill(i,true);
@@ -500,22 +553,38 @@ function action(i,now=performance.now()){
  }
  return consume(i,now);
 }
+function dropAsh(s){
+ const h=(s.left+s.ash)*.53;
+ const tip=isCigar(s)?Art.cigarTip(s):[67+.235*h,90-h];
+ burst(0,['#b1a6bc','#6d627c','#ff8645'],...tip,Math.min(40,10+s.ash));
+ s.ash=0;
+ effect('ash');
+}
 function consume(i,now){
  const s=items[i];
  effect(i);
  panels[i].pulse=now;
  if(i===0){
-  const delta=Math.min(5,s.left);s.left-=delta;s.ash+=delta;s.count++;
+  const delta=Math.min(burnPerPuff,s.left);s.left-=delta;s.ash+=delta;s.count++;
   panels[i].burn=delta;
   if(isCigar(s))floatCost();
+  if(s.ash>=ashDropPuffs*burnPerPuff){
+   dropAsh(s);
+   setTimeout(()=>{
+    if(panels[0].pulse===now&&!dialog.open&&panels[0].canvas.clientWidth){
+     showQuip('ash','烟灰掉裤子上了','烫烫烫');
+    }
+   },reduced.matches?0:390);
+  }else if(isCigar(s)&&Math.random()<.2){
+   showQuip('dizzy','晕晕','扶我一下，地在转');
+  }
   if(!s.left)feedback(i,'这一支抽完了');
  }else if(i===1){
   const delta=Math.min(s.cap/10,s.left);s.left-=delta;s.count+=delta;
-  const sipColors=[['#fff6c5','#ffcf63'],['#aff0ff','#f4fbff'],['#ce374f','#fc8196'],['#f79826','#ffc863'],['#bd834c','#ffda98']];
-  const drink=mixed(s);
-  const liquidY=drink?drink.bottom-6-(drink.bottom-drink.rim-13)*s.left/s.cap:
-    (s.flavor===2?79:106)-[60,51,25,27,60][s.flavor]*s.left/s.cap;
-  burst(i,drink?drink.colors:sipColors[s.flavor],68,liquidY,5);
+  const drink=Art.drinks[s.flavor];
+  const liquidY=drink.cocktail?drink.bottom-6-(drink.bottom-drink.rim-13)*s.left/s.cap:
+    106-(beers.includes(s.flavor)?60:51)*s.left/s.cap;
+  burst(i,drink.colors||drink.hues,68,liquidY,5);
   if(!s.left)feedback(i,'这一杯喝完了');
  }else{
   const hadFlavor=s.left>0;
@@ -529,15 +598,14 @@ function secondary(i){
  stopHold(i);
  const s=items[i];
  if(progress(i)<1)return;
- if(s.sealed){
-  const next=i===0?packOrder[(packOrder.indexOf(s.flavor)+1)%packOrder.length]:(s.flavor+1)%config[i].choices.length;
+ if(s.sealed||(i===0&&s.strikes)){
+  const order=i===0?packOrder:drinkOrder;
+  const next=i===2?(s.flavor+1)%config[i].choices.length:order[(order.indexOf(s.flavor)+1)%order.length];
   if(i===2&&next===Art.gumFlavor){modal("槟氣","",2);gumSurprise();return}
   replaceItem(i,next);
   if(i===0&&Art.cigarettes[next].quip)feedback(i,Art.cigarettes[next].quip,2400);
  }else if(i===0&&s.ash){
-  const h=(s.left+s.ash)*.53;
-  const tip=isCigar(s)?Art.cigarTip(s):[67+.235*h,90-h];
-  burst(0,['#b1a6bc','#6d627c','#ff8645'],...tip,Math.min(40,10+s.ash));s.ash=0;effect('ash');
+  dropAsh(s);
  }else if(i===0&&!s.left){showChoices(i);return}
  else if(i===0)feedback(i,'还没有烟灰');
  else if(i===1){
@@ -561,7 +629,7 @@ function bindHold(el,i){
  el.addEventListener('pointerdown',e=>{
   if(e.button!==0||holds.has(i))return;
   el.setPointerCapture(e.pointerId);
-  if(!action(i))return;
+  if(!action(i)||dialog.open)return;
   panels[i].primary.classList.add('pressed');
   const timer=i===0?null:setInterval(()=>{if(!action(i))stopHold(i)},i===1?450:235);
   holds.set(i,{timer,pointer:e.pointerId});
